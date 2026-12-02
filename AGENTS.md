@@ -28,3 +28,13 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- UI copy is Brazilian Portuguese; routes use Portuguese paths. Why: the audience is Brazilian citizens.
+- App data is read and written from the browser Supabase client under RLS; query options live in `src/lib/reports.ts`. Why: every rule is enforced in the database, so no server function duplicates it.
+- Signed-in pages live under `src/routes/_authenticated/` (client-only gate that puts `user` and `isAdmin` in route context). Why: the session is browser-only.
+- Admin rights come from `public.user_roles` via `has_role()`; `public.admin_emails` lists emails promoted on email confirmation. Never grant admin from client code or profile fields. Why: prevents privilege escalation.
+- Report protocol, initial status and history rows are set by database triggers, never by the client. Why: users must not forge them.
+- Photos go to the private `report-photos` bucket at `<user id>/<report id>/<file>` and are shown through signed URLs. Why: only the author and admins may see them.
+- Colors and fonts are tokens in `src/styles.css`; components use tokens only. Why: one visual system.

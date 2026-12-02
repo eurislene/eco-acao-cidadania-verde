@@ -10,33 +10,134 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedConsultaRouteImport } from './routes/_authenticated/consulta'
+import { Route as AuthenticatedDenunciasIndexRouteImport } from './routes/_authenticated/denuncias.index'
+import { Route as AuthenticatedDenunciasProtocoloRouteImport } from './routes/_authenticated/denuncias.$protocolo'
+import { Route as AuthenticatedDenunciasNovaRouteImport } from './routes/_authenticated/denuncias.nova'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedConsultaRoute = AuthenticatedConsultaRouteImport.update({
+  id: '/consulta',
+  path: '/consulta',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDenunciasIndexRoute =
+  AuthenticatedDenunciasIndexRouteImport.update({
+    id: '/denuncias/',
+    path: '/denuncias/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedDenunciasProtocoloRoute =
+  AuthenticatedDenunciasProtocoloRouteImport.update({
+    id: '/denuncias/$protocolo',
+    path: '/denuncias/$protocolo',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedDenunciasNovaRoute =
+  AuthenticatedDenunciasNovaRouteImport.update({
+    id: '/denuncias/nova',
+    path: '/denuncias/nova',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/admin': typeof AuthenticatedAdminRoute
+  '/consulta': typeof AuthenticatedConsultaRoute
+  '/denuncias/$protocolo': typeof AuthenticatedDenunciasProtocoloRoute
+  '/denuncias/nova': typeof AuthenticatedDenunciasNovaRoute
+  '/denuncias/': typeof AuthenticatedDenunciasIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/admin': typeof AuthenticatedAdminRoute
+  '/consulta': typeof AuthenticatedConsultaRoute
+  '/denuncias/$protocolo': typeof AuthenticatedDenunciasProtocoloRoute
+  '/denuncias/nova': typeof AuthenticatedDenunciasNovaRoute
+  '/denuncias': typeof AuthenticatedDenunciasIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/consulta': typeof AuthenticatedConsultaRoute
+  '/_authenticated/denuncias/$protocolo': typeof AuthenticatedDenunciasProtocoloRoute
+  '/_authenticated/denuncias/nova': typeof AuthenticatedDenunciasNovaRoute
+  '/_authenticated/denuncias/': typeof AuthenticatedDenunciasIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/reset-password'
+    | '/admin'
+    | '/consulta'
+    | '/denuncias/$protocolo'
+    | '/denuncias/nova'
+    | '/denuncias/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/auth'
+    | '/reset-password'
+    | '/admin'
+    | '/consulta'
+    | '/denuncias/$protocolo'
+    | '/denuncias/nova'
+    | '/denuncias'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/auth'
+    | '/reset-password'
+    | '/_authenticated/admin'
+    | '/_authenticated/consulta'
+    | '/_authenticated/denuncias/$protocolo'
+    | '/_authenticated/denuncias/nova'
+    | '/_authenticated/denuncias/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +149,89 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/consulta': {
+      id: '/_authenticated/consulta'
+      path: '/consulta'
+      fullPath: '/consulta'
+      preLoaderRoute: typeof AuthenticatedConsultaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/denuncias/': {
+      id: '/_authenticated/denuncias/'
+      path: '/denuncias'
+      fullPath: '/denuncias/'
+      preLoaderRoute: typeof AuthenticatedDenunciasIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/denuncias/$protocolo': {
+      id: '/_authenticated/denuncias/$protocolo'
+      path: '/denuncias/$protocolo'
+      fullPath: '/denuncias/$protocolo'
+      preLoaderRoute: typeof AuthenticatedDenunciasProtocoloRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/denuncias/nova': {
+      id: '/_authenticated/denuncias/nova'
+      path: '/denuncias/nova'
+      fullPath: '/denuncias/nova'
+      preLoaderRoute: typeof AuthenticatedDenunciasNovaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedConsultaRoute: typeof AuthenticatedConsultaRoute
+  AuthenticatedDenunciasProtocoloRoute: typeof AuthenticatedDenunciasProtocoloRoute
+  AuthenticatedDenunciasNovaRoute: typeof AuthenticatedDenunciasNovaRoute
+  AuthenticatedDenunciasIndexRoute: typeof AuthenticatedDenunciasIndexRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedConsultaRoute: AuthenticatedConsultaRoute,
+  AuthenticatedDenunciasProtocoloRoute: AuthenticatedDenunciasProtocoloRoute,
+  AuthenticatedDenunciasNovaRoute: AuthenticatedDenunciasNovaRoute,
+  AuthenticatedDenunciasIndexRoute: AuthenticatedDenunciasIndexRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
