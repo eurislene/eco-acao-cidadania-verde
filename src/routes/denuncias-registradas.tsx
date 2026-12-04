@@ -65,7 +65,11 @@ export const Route = createFileRoute("/denuncias-registradas")({
   component: PublicReports,
 });
 
-function toFilters(search: PublicSearch) {
+function toFilters(search: {
+  categoria?: string | undefined;
+  situacao?: ReportStatus | undefined;
+  pagina?: number | undefined;
+}) {
   return {
     ...(search.categoria ? { category: search.categoria } : {}),
     ...(search.situacao ? { status: search.situacao } : {}),
