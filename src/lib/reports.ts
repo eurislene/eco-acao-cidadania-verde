@@ -41,6 +41,7 @@ export const MAX_PHOTOS = 5;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const PHOTO_BUCKET = "report-photos";
+export const PUBLIC_PHOTO_BUCKET = "report-photos-public";
 
 export const reportSchema = z.object({
   category: z.string().refine((v) => CATEGORIES.some((c) => c.value === v), "Escolha uma categoria"),
@@ -100,22 +101,23 @@ export const reportDetailQuery = (protocol: string) =>
       const { data, error } = await supabase
         .from("reports")
         .select(
-          "*, report_updates(id, status, note, created_at), report_photos(id, path), profiles(full_name, phone)",
+          "*, report_updates(id, status, note, created_at), report_photos(id, path, public_path, created_at), profiles(full_name, phone)",
         )
         .eq("protocol", protocol)
         .maybeSingle();
       if (error) throw error;
       if (!data) return null;
 
-      const paths = data.report_photos.map((p) => p.path);
-      let photos: { id: string; url: string }[] = [];
+      const rows = [...data.report_photos].sort((a, b) => a.created_at.localeCompare(b.created_at));
+      const paths = rows.map((p) => p.path);
+      let photos: { id: string; url: string; path: string; publicPath: string | null }[] = [];
       if (paths.length > 0) {
         const { data: signed } = await supabase.storage
           .from(PHOTO_BUCKET)
           .createSignedUrls(paths, 60 * 60);
-        photos = data.report_photos.flatMap((p) => {
+        photos = rows.flatMap((p) => {
           const url = signed?.find((s) => s.path === p.path)?.signedUrl;
-          return url ? [{ id: p.id, url }] : [];
+          return url ? [{ id: p.id, url, path: p.path, publicPath: p.public_path }] : [];
         });
       }
       const updates = [...data.report_updates].sort((a, b) =>
@@ -131,6 +133,10 @@ export const reportDetailQuery = (protocol: string) =>
         occurredOn: data.occurred_on,
         status: data.status,
         adminResponse: data.admin_response,
+        publicId: data.public_id,
+        isPublic: data.is_public,
+        publicDescription: data.public_description,
+        publicLocation: data.public_location,
         createdAt: data.created_at,
         author: data.profiles ? { name: data.profiles.full_name, phone: data.profiles.phone } : null,
         updates,

@@ -57,6 +57,7 @@ export type Database = {
           created_at: string
           id: string
           path: string
+          public_path: string | null
           report_id: string
           user_id: string
         }
@@ -65,6 +66,7 @@ export type Database = {
           created_at?: string
           id?: string
           path: string
+          public_path?: string | null
           report_id: string
           user_id?: string
         }
@@ -72,6 +74,7 @@ export type Database = {
           created_at?: string
           id?: string
           path?: string
+          public_path?: string | null
           report_id?: string
           user_id?: string
         }
@@ -128,9 +131,13 @@ export type Database = {
           created_at: string
           description: string
           id: string
+          is_public: boolean
           location: string
           occurred_on: string | null
           protocol: string
+          public_description: string
+          public_id: string
+          public_location: string
           status: Database["public"]["Enums"]["report_status"]
           title: string
           updated_at: string
@@ -143,9 +150,13 @@ export type Database = {
           created_at?: string
           description: string
           id?: string
+          is_public?: boolean
           location: string
           occurred_on?: string | null
           protocol: string
+          public_description?: string
+          public_id?: string
+          public_location?: string
           status?: Database["public"]["Enums"]["report_status"]
           title: string
           updated_at?: string
@@ -157,9 +168,13 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          is_public?: boolean
           location?: string
           occurred_on?: string | null
           protocol?: string
+          public_description?: string
+          public_id?: string
+          public_location?: string
           status?: Database["public"]["Enums"]["report_status"]
           title?: string
           updated_at?: string
@@ -205,6 +220,23 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      list_public_reports: {
+        Args: {
+          _category?: string
+          _limit?: number
+          _offset?: number
+          _status?: Database["public"]["Enums"]["report_status"]
+        }
+        Returns: {
+          category: string
+          description: string
+          location: string
+          photos: string[]
+          public_id: string
+          registered_on: string
+          status: Database["public"]["Enums"]["report_status"]
+        }[]
       }
     }
     Enums: {

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Camera, ClipboardList, Flame, Leaf, PawPrint, Search, Trash2, Trees, Waves } from "lucide-react";
+import { Camera, ClipboardList, Eye, Flame, Leaf, PawPrint, Search, Trash2, Trees, Waves } from "lucide-react";
 
 import { Logo } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,9 @@ function Index() {
           <Logo />
         </Link>
         <nav className="flex items-center gap-2">
+          <Button asChild variant="ghost" className="hidden md:inline-flex">
+            <Link to="/denuncias-registradas">Ver denúncias registradas</Link>
+          </Button>
           <Button asChild variant="ghost">
             <Link to="/auth">Entrar</Link>
           </Button>
@@ -90,6 +93,14 @@ function Index() {
                 <Link to="/consulta">Consultar protocolo</Link>
               </Button>
             </div>
+            <Link
+              to="/denuncias-registradas"
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-secondary px-5 py-3 font-semibold text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+            >
+              <Eye className="size-5" aria-hidden="true" />
+              Ver denúncias registradas
+              <span className="font-normal text-secondary-foreground/70">· sem precisar de conta</span>
+            </Link>
           </div>
 
           <div className="relative" aria-hidden="true">

@@ -38,3 +38,6 @@ use the editor.
 - Report protocol, initial status and history rows are set by database triggers, never by the client. Why: users must not forge them.
 - Photos go to the private `report-photos` bucket at `<user id>/<report id>/<file>` and are shown through signed URLs. Why: only the author and admins may see them.
 - Colors and fonts are tokens in `src/styles.css`; components use tokens only. Why: one visual system.
+- Visitors read reports only through the `list_public_reports` database function (called by `src/lib/public-reports.functions.ts` with the publishable key); never grant `anon` access to tables. Why: the function returns only fields safe for everyone, with no link to the reporter.
+- Public text and location are separate admin-filled fields; published photos are re-encoded copies in the `report-photos-public` bucket under `<report public id>/`, served by signed URLs. Why: originals sit under the reporter's user id and may carry EXIF.
+- Every photo is re-encoded with `toCleanJpeg` before any upload. Why: strips embedded location and camera data.

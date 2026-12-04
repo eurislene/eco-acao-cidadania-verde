@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, CalendarDays, MapPin, Tag, UserRound } from "lucide-react";
+import { ArrowLeft, CalendarDays, Eye, EyeOff, MapPin, Tag, UserRound } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { RouteError } from "@/components/route-states";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -15,14 +16,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { toCleanJpeg } from "@/lib/images";
 import {
   categoryLabel,
   formatDate,
   formatDateTime,
   isStatus,
   normalizeProtocol,
+  PHOTO_BUCKET,
+  PUBLIC_PHOTO_BUCKET,
   reportDetailQuery,
   STATUSES,
   statusLabel,
@@ -114,6 +119,12 @@ function ReportDetail() {
 
           <section className="rounded-3xl border border-border bg-card p-6">
             <h2 className="text-lg font-bold">Fotos</h2>
+            {isAdmin && report.photoCount > 0 && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                Publique somente fotos sem rostos, placas de veículos, documentos ou qualquer dado
+                que identifique uma pessoa.
+              </p>
+            )}
             {report.photoCount === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">Nenhuma foto enviada.</p>
             ) : (
@@ -128,6 +139,7 @@ function ReportDetail() {
                         className="size-full object-cover transition-transform hover:scale-105"
                       />
                     </a>
+                    {isAdmin && <PhotoPublication photo={photo} publicId={report.publicId} />}
                   </li>
                 ))}
               </ul>
@@ -142,6 +154,17 @@ function ReportDetail() {
               reportId={report.id}
               status={report.status}
               response={report.adminResponse}
+            />
+          )}
+
+          {isAdmin && (
+            <PublicationPanel
+              key={`${report.isPublic}-${report.publicDescription}-${report.publicLocation}`}
+              reportId={report.id}
+              isPublic={report.isPublic}
+              publicDescription={report.publicDescription}
+              publicLocation={report.publicLocation}
+              originalDescription={report.description}
             />
           )}
 
@@ -261,6 +284,161 @@ function AdminPanel({
         </div>
         <Button className="w-full" disabled={unchanged || save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? "Salvando..." : "Salvar atualização"}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function PhotoPublication({
+  photo,
+  publicId,
+}: {
+  photo: { id: string; path: string; publicPath: string | null };
+  publicId: string;
+}) {
+  const queryClient = useQueryClient();
+
+  const toggle = useMutation({
+    mutationFn: async () => {
+      if (photo.publicPath) {
+        const { data, error } = await supabase
+          .from("report_photos")
+          .update({ public_path: null })
+          .eq("id", photo.id)
+          .select("id");
+        if (error) throw error;
+        if (data.length === 0) throw new Error("Sem permissão");
+        await supabase.storage.from(PUBLIC_PHOTO_BUCKET).remove([photo.publicPath]);
+        return false;
+      }
+      // The published copy is a fresh image (no embedded data) stored away from the reporter's folder.
+      const original = await supabase.storage.from(PHOTO_BUCKET).download(photo.path);
+      if (original.error) throw original.error;
+      const clean = await toCleanJpeg(original.data);
+      const publicPath = `${publicId}/${crypto.randomUUID()}.jpg`;
+      const upload = await supabase.storage
+        .from(PUBLIC_PHOTO_BUCKET)
+        .upload(publicPath, clean, { contentType: "image/jpeg" });
+      if (upload.error) throw upload.error;
+      const { data, error } = await supabase
+        .from("report_photos")
+        .update({ public_path: publicPath })
+        .eq("id", photo.id)
+        .select("id");
+      if (error || data.length === 0) {
+        await supabase.storage.from(PUBLIC_PHOTO_BUCKET).remove([publicPath]);
+        throw error ?? new Error("Sem permissão");
+      }
+      return true;
+    },
+    onSuccess: async (published) => {
+      await queryClient.invalidateQueries({ queryKey: ["reports"] });
+      await queryClient.invalidateQueries({ queryKey: ["public-reports"] });
+      toast.success(published ? "Foto publicada na consulta pública." : "Foto retirada da consulta pública.");
+    },
+    onError: () => toast.error("Não foi possível alterar a publicação da foto."),
+  });
+
+  return (
+    <Button
+      variant={photo.publicPath ? "outline" : "secondary"}
+      size="sm"
+      className="mt-2 w-full"
+      disabled={toggle.isPending}
+      onClick={() => toggle.mutate()}
+    >
+      {photo.publicPath ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+      {toggle.isPending ? "Aguarde..." : photo.publicPath ? "Retirar do público" : "Publicar foto"}
+    </Button>
+  );
+}
+
+function PublicationPanel({
+  reportId,
+  isPublic,
+  publicDescription,
+  publicLocation,
+  originalDescription,
+}: {
+  reportId: string;
+  isPublic: boolean;
+  publicDescription: string;
+  publicLocation: string;
+  originalDescription: string;
+}) {
+  const queryClient = useQueryClient();
+  const [visible, setVisible] = useState(isPublic);
+  const [text, setText] = useState(publicDescription);
+  const [place, setPlace] = useState(publicLocation);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase
+        .from("reports")
+        .update({
+          is_public: visible,
+          public_description: text.trim(),
+          public_location: place.trim(),
+        })
+        .eq("id", reportId)
+        .select("id");
+      if (error) throw error;
+      if (data.length === 0) throw new Error("Sem permissão");
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["reports"] });
+      await queryClient.invalidateQueries({ queryKey: ["public-reports"] });
+      toast.success("Consulta pública atualizada.");
+    },
+    onError: () => toast.error("Não foi possível salvar a publicação."),
+  });
+
+  const unchanged =
+    visible === isPublic && text.trim() === publicDescription && place.trim() === publicLocation;
+
+  return (
+    <section className="rounded-3xl border border-border bg-card p-6">
+      <h2 className="text-lg font-bold">Consulta pública</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Visitantes veem categoria, data e situação. Descrição e local só aparecem se você preencher
+        abaixo. Nome, telefone, e-mail e protocolo nunca são exibidos.
+      </p>
+      <div className="mt-4 space-y-4">
+        <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3">
+          <Label htmlFor="public-visible">Mostrar na consulta pública</Label>
+          <Switch id="public-visible" checked={visible} onCheckedChange={setVisible} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="public-description">Descrição pública</Label>
+          <Textarea
+            id="public-description"
+            rows={5}
+            maxLength={4000}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder="Texto sem nomes, telefones, endereços exatos ou outros dados pessoais."
+          />
+          <button
+            type="button"
+            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            onClick={() => setText(originalDescription)}
+          >
+            Copiar a descrição original para revisar
+          </button>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="public-location">Local público</Label>
+          <Input
+            id="public-location"
+            maxLength={300}
+            value={place}
+            onChange={(event) => setPlace(event.target.value)}
+            placeholder="Ex.: Bairro Centro — sem número ou endereço exato"
+          />
+        </div>
+        <Button className="w-full" disabled={unchanged || save.isPending} onClick={() => save.mutate()}>
+          {save.isPending ? "Salvando..." : "Salvar publicação"}
         </Button>
       </div>
     </section>

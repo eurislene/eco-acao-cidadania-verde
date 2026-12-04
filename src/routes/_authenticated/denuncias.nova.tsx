@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { toCleanJpeg } from "@/lib/images";
 import {
   CATEGORIES,
   MAX_PHOTO_BYTES,
@@ -38,12 +39,6 @@ export const Route = createFileRoute("/_authenticated/denuncias/nova")({
   }),
   component: NewReport,
 });
-
-const extensions: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
 
 function NewReport() {
   const { user } = Route.useRouteContext();
@@ -100,10 +95,16 @@ function NewReport() {
 
       let failed = 0;
       for (const file of files) {
-        const path = `${user.id}/${report.id}/${crypto.randomUUID()}.${extensions[file.type] ?? "jpg"}`;
+        const path = `${user.id}/${report.id}/${crypto.randomUUID()}.jpg`;
+        // Photos are redrawn before sending, so location and camera data embedded in the file never leave the device.
+        const clean = await toCleanJpeg(file).catch(() => null);
+        if (!clean) {
+          failed += 1;
+          continue;
+        }
         const upload = await supabase.storage
           .from(PHOTO_BUCKET)
-          .upload(path, file, { contentType: file.type });
+          .upload(path, clean, { contentType: "image/jpeg" });
         if (upload.error) {
           failed += 1;
           continue;
@@ -122,12 +123,23 @@ function NewReport() {
       }
       void navigate({ to: "/denuncias/$protocolo", params: { protocolo: protocol } });
     },
-    onError: () => toast.error("Não foi possível registrar a denúncia. Tente novamente."),
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : String((error as { message?: unknown }).message ?? "");
+      if (message.includes("report_rate_limit_hour")) {
+        toast.error("Você já registrou 5 denúncias na última hora. Aguarde um pouco para enviar outra.");
+      } else if (message.includes("report_rate_limit_day")) {
+        toast.error("Você atingiu o limite de 20 denúncias por dia. Tente novamente amanhã.");
+      } else {
+        toast.error("Não foi possível registrar a denúncia. Tente novamente.");
+      }
+    },
   });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    // Hidden field that people never see: only automated senders fill it in.
+    if (String(form.get("website") ?? "") !== "") return;
     const parsed = reportSchema.safeParse({
       category,
       title: String(form.get("title") ?? ""),
@@ -160,6 +172,10 @@ function NewReport() {
       </p>
 
       <form onSubmit={onSubmit} noValidate className="mt-8 space-y-6 rounded-3xl border border-border bg-card p-6 sm:p-8">
+        <div className="hidden" aria-hidden="true">
+          <label htmlFor="website">Não preencha este campo</label>
+          <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+        </div>
         <div className="space-y-1.5">
           <Label htmlFor="category">Categoria</Label>
           <Select value={category} onValueChange={setCategory}>
@@ -215,6 +231,10 @@ function NewReport() {
 
         <div className="space-y-2">
           <Label htmlFor="photos">Fotos (até {MAX_PHOTOS}, 5 MB cada)</Label>
+          <p className="text-sm text-muted-foreground">
+            As fotos são vistas só por você e pela equipe. Dados de localização gravados no arquivo
+            são removidos antes do envio.
+          </p>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
             {files.map((file, index) => (
               <div key={`${file.name}-${index}`} className="relative aspect-square overflow-hidden rounded-xl border border-border">
