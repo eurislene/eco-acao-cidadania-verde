@@ -1,5 +1,7 @@
 # Roadmap — EcoAção
 
+- [x] Corrigir somente o acesso direto às fotos publicadas indicado na revisão de segurança; regras e assinatura verificadas em testes, consulta pública abre sem erros (ainda não há fotos aprovadas para conferir uma imagem real).
+
 - [x] Banco de dados: perfis, papéis, denúncias, histórico de status, fotos
 - [x] Cadastro, login e recuperação de senha
 - [x] Registrar denúncia com fotos e gerar protocolo

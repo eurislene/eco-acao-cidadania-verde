@@ -13,7 +13,8 @@ const input = z.object({
 });
 
 // Public, read-only. Runs as a visitor (publishable key): the database function behind it returns
-// only the fields meant for everyone, so nothing here can reach names, phones, protocols or accounts.
+// only the fields meant for everyone. Privileged storage signing happens only after that public
+// function authorizes the photo paths; callers cannot supply paths or access the private originals.
 export const listPublicReports = createServerFn({ method: "GET" })
   .inputValidator((data) => input.parse(data))
   .handler(async ({ data }) => {
@@ -44,14 +45,22 @@ export const listPublicReports = createServerFn({ method: "GET" })
     }
 
     const page = rows.slice(0, PAGE_SIZE);
-    const paths = page.flatMap((row) => row.photos);
+    const paths = [...new Set(page.flatMap((row) => row.photos.filter((path) => {
+      const prefix = `${row.public_id}/`;
+      const filename = path.slice(prefix.length);
+      return path.startsWith(prefix) && /^[a-zA-Z0-9_-]+\.jpg$/.test(filename);
+    })))];
     const links = new Map<string, string>();
     if (paths.length > 0) {
-      const { data: signed } = await supabase.storage
+      // Authorization is the allowlist returned by list_public_reports, not caller input.
+      // Never use this privileged client to read report tables or sign any other bucket.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: signed, error: signingError } = await supabaseAdmin.storage
         .from("report-photos-public")
-        .createSignedUrls(paths, 6 * 60 * 60);
+        .createSignedUrls(paths, 15 * 60);
+      if (signingError) throw new Error("Não foi possível carregar as fotos aprovadas.");
       for (const item of signed ?? []) {
-        if (!item.path || !item.signedUrl) continue;
+        if (!item.path || !item.signedUrl || !paths.includes(item.path)) continue;
         // Keep only the path: the page adds the address the browser can reach.
         const url = new URL(item.signedUrl);
         links.set(item.path, url.pathname + url.search);
