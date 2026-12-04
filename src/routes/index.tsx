@@ -1,5 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Camera, ClipboardList, Eye, Flame, Leaf, PawPrint, Search, Trash2, Trees, Waves } from "lucide-react";
+import {
+  Camera,
+  ClipboardList,
+  Eye,
+  Flame,
+  Leaf,
+  PawPrint,
+  Search,
+  Trash2,
+  Trees,
+  Waves,
+} from "lucide-react";
 
 import { Logo } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -78,8 +89,7 @@ function Index() {
               Participação e responsabilidade ambiental
             </p>
             <h1 className="mt-6 text-5xl font-extrabold leading-[1.02] text-balance sm:text-6xl lg:text-7xl">
-              Viu um problema ambiental?{" "}
-              <span className="text-primary">Registre e acompanhe.</span>
+              Viu um problema ambiental? <span className="text-primary">Registre e acompanhe.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg text-muted-foreground">
               No EcoAção você denuncia ocorrências com fotos, recebe um protocolo e acompanha o
@@ -95,11 +105,13 @@ function Index() {
             </div>
             <Link
               to="/denuncias-registradas"
-              className="mt-5 inline-flex items-center gap-2 rounded-full bg-secondary px-5 py-3 font-semibold text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+              className="mt-5 inline-flex max-w-full flex-wrap items-center gap-2 rounded-full bg-secondary px-5 py-3 font-semibold text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             >
-              <Eye className="size-5" aria-hidden="true" />
+              <Eye className="size-5 shrink-0" aria-hidden="true" />
               Ver denúncias registradas
-              <span className="font-normal text-secondary-foreground/70">· sem precisar de conta</span>
+              <span className="font-normal text-secondary-foreground/70">
+                · sem precisar de conta
+              </span>
             </Link>
           </div>
 
@@ -143,7 +155,10 @@ function Index() {
             <h2 className="max-w-2xl text-3xl font-bold sm:text-4xl">Como funciona</h2>
             <div className="mt-10 grid gap-6 md:grid-cols-3">
               {steps.map((step, i) => (
-                <div key={step.title} className="rounded-3xl border border-forest-foreground/15 p-6">
+                <div
+                  key={step.title}
+                  className="rounded-3xl border border-forest-foreground/15 p-6"
+                >
                   <div className="flex items-center justify-between">
                     <span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
                       <step.icon className="size-6" aria-hidden="true" />

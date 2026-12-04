@@ -7,6 +7,16 @@ import { toast } from "sonner";
 import { RouteError } from "@/components/route-states";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+} from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -20,6 +30,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toCleanJpeg } from "@/lib/images";
+import { photoReviewSchema, publicTextSchema } from "@/lib/publication";
 import {
   categoryLabel,
   formatDate,
@@ -101,15 +112,25 @@ function ReportDetail() {
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <Info icon={Tag} label="Categoria" value={categoryLabel(report.category)} />
               <Info icon={MapPin} label="Local" value={report.location} />
-              <Info icon={CalendarDays} label="Registrada em" value={formatDateTime(report.createdAt)} />
+              <Info
+                icon={CalendarDays}
+                label="Registrada em"
+                value={formatDateTime(report.createdAt)}
+              />
               {report.occurredOn && (
-                <Info icon={CalendarDays} label="Data da ocorrência" value={formatDate(report.occurredOn)} />
+                <Info
+                  icon={CalendarDays}
+                  label="Data da ocorrência"
+                  value={formatDate(report.occurredOn)}
+                />
               )}
               {isAdmin && report.author && (
                 <Info
                   icon={UserRound}
                   label="Registrada por"
-                  value={[report.author.name, report.author.phone].filter(Boolean).join(" · ") || "—"}
+                  value={
+                    [report.author.name, report.author.phone].filter(Boolean).join(" · ") || "—"
+                  }
                 />
               )}
             </dl>
@@ -131,7 +152,12 @@ function ReportDetail() {
               <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {report.photos.map((photo, index) => (
                   <li key={photo.id}>
-                    <a href={photo.url} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-xl border border-border bg-muted">
+                    <a
+                      href={photo.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block aspect-square overflow-hidden rounded-xl border border-border bg-muted"
+                    >
                       <img
                         src={photo.url}
                         alt={`Foto ${index + 1} da denúncia`}
@@ -180,9 +206,13 @@ function ReportDetail() {
                     aria-hidden="true"
                   />
                   <p className="font-semibold">{statusLabel(update.status)}</p>
-                  <p className="text-xs text-muted-foreground">{formatDateTime(update.created_at)}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatDateTime(update.created_at)}
+                  </p>
                   {update.note && (
-                    <p className="mt-1.5 whitespace-pre-wrap text-sm text-muted-foreground">{update.note}</p>
+                    <p className="mt-1.5 whitespace-pre-wrap text-sm text-muted-foreground">
+                      {update.note}
+                    </p>
                   )}
                 </li>
               ))}
@@ -194,15 +224,7 @@ function ReportDetail() {
   );
 }
 
-function Info({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: typeof Tag;
-  label: string;
-  value: string;
-}) {
+function Info({ icon: Icon, label, value }: { icon: typeof Tag; label: string; value: string }) {
   return (
     <div className="flex gap-3">
       <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
@@ -282,7 +304,11 @@ function AdminPanel({
             placeholder="Explique o que foi feito ou o próximo passo."
           />
         </div>
-        <Button className="w-full" disabled={unchanged || save.isPending} onClick={() => save.mutate()}>
+        <Button
+          className="w-full"
+          disabled={unchanged || save.isPending}
+          onClick={() => save.mutate()}
+        >
           {save.isPending ? "Salvando..." : "Salvar atualização"}
         </Button>
       </div>
@@ -294,10 +320,12 @@ function PhotoPublication({
   photo,
   publicId,
 }: {
-  photo: { id: string; path: string; publicPath: string | null };
+  photo: { id: string; path: string; publicPath: string | null; url: string };
   publicId: string;
 }) {
   const queryClient = useQueryClient();
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [review, setReview] = useState({ noFaces: false, noPlates: false, noPersonalData: false });
 
   const toggle = useMutation({
     mutationFn: async () => {
@@ -312,6 +340,7 @@ function PhotoPublication({
         await supabase.storage.from(PUBLIC_PHOTO_BUCKET).remove([photo.publicPath]);
         return false;
       }
+      photoReviewSchema.parse(review);
       // The published copy is a fresh image (no embedded data) stored away from the reporter's folder.
       const original = await supabase.storage.from(PHOTO_BUCKET).download(photo.path);
       if (original.error) throw original.error;
@@ -333,24 +362,81 @@ function PhotoPublication({
       return true;
     },
     onSuccess: async (published) => {
+      setReviewOpen(false);
+      setReview({ noFaces: false, noPlates: false, noPersonalData: false });
       await queryClient.invalidateQueries({ queryKey: ["reports"] });
       await queryClient.invalidateQueries({ queryKey: ["public-reports"] });
-      toast.success(published ? "Foto publicada na consulta pública." : "Foto retirada da consulta pública.");
+      toast.success(
+        published ? "Foto publicada na consulta pública." : "Foto retirada da consulta pública.",
+      );
     },
     onError: () => toast.error("Não foi possível alterar a publicação da foto."),
   });
 
   return (
-    <Button
-      variant={photo.publicPath ? "outline" : "secondary"}
-      size="sm"
-      className="mt-2 w-full"
-      disabled={toggle.isPending}
-      onClick={() => toggle.mutate()}
-    >
-      {photo.publicPath ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-      {toggle.isPending ? "Aguarde..." : photo.publicPath ? "Retirar do público" : "Publicar foto"}
-    </Button>
+    <>
+      <Button
+        variant={photo.publicPath ? "outline" : "secondary"}
+        size="sm"
+        className="mt-2 w-full"
+        disabled={toggle.isPending}
+        onClick={() => (photo.publicPath ? toggle.mutate() : setReviewOpen(true))}
+      >
+        {photo.publicPath ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+        {toggle.isPending
+          ? "Aguarde..."
+          : photo.publicPath
+            ? "Retirar do público"
+            : "Publicar foto"}
+      </Button>
+      <AlertDialog open={reviewOpen} onOpenChange={setReviewOpen}>
+        <AlertDialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Revisar foto para publicação</AlertDialogTitle>
+            <AlertDialogDescription>
+              Confirme a revisão antes de disponibilizar esta foto a visitantes.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <a
+            href={photo.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Abrir foto original para revisão"
+          >
+            <img src={photo.url} alt="Foto em revisão" className="max-h-72 w-full object-contain" />
+          </a>
+          <div className="space-y-3">
+            {(
+              [
+                ["noFaces", "Não há rostos identificáveis."],
+                ["noPlates", "Não há placas de veículos identificáveis."],
+                ["noPersonalData", "Não há documentos, nomes ou outros dados pessoais."],
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key} className="flex items-start gap-3 text-sm">
+                <Checkbox
+                  checked={review[key]}
+                  onCheckedChange={(checked) =>
+                    setReview((current) => ({ ...current, [key]: checked === true }))
+                  }
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={toggle.isPending}>Cancelar</AlertDialogCancel>
+            <Button
+              disabled={!photoReviewSchema.safeParse(review).success || toggle.isPending}
+              onClick={() => toggle.mutate()}
+            >
+              <Eye aria-hidden="true" />
+              {toggle.isPending ? "Publicando..." : "Confirmar publicação"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 
@@ -371,9 +457,14 @@ function PublicationPanel({
   const [visible, setVisible] = useState(isPublic);
   const [text, setText] = useState(publicDescription);
   const [place, setPlace] = useState(publicLocation);
+  const [reviewed, setReviewed] = useState(false);
+  const needsReview =
+    (text.trim() !== publicDescription || place.trim() !== publicLocation) &&
+    Boolean(text.trim() || place.trim());
 
   const save = useMutation({
     mutationFn: async () => {
+      if (needsReview) publicTextSchema.parse({ description: text, location: place, reviewed });
       const { data, error } = await supabase
         .from("reports")
         .update({
@@ -416,16 +507,22 @@ function PublicationPanel({
             rows={5}
             maxLength={4000}
             value={text}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              setText(event.target.value);
+              setReviewed(false);
+            }}
             placeholder="Texto sem nomes, telefones, endereços exatos ou outros dados pessoais."
           />
-          <button
-            type="button"
-            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-            onClick={() => setText(originalDescription)}
+          <Button
+            variant="link"
+            className="h-auto whitespace-normal px-0 text-left"
+            onClick={() => {
+              setText(originalDescription);
+              setReviewed(false);
+            }}
           >
             Copiar a descrição original para revisar
-          </button>
+          </Button>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="public-location">Local público</Label>
@@ -433,11 +530,30 @@ function PublicationPanel({
             id="public-location"
             maxLength={300}
             value={place}
-            onChange={(event) => setPlace(event.target.value)}
+            onChange={(event) => {
+              setPlace(event.target.value);
+              setReviewed(false);
+            }}
             placeholder="Ex.: Bairro Centro — sem número ou endereço exato"
           />
         </div>
-        <Button className="w-full" disabled={unchanged || save.isPending} onClick={() => save.mutate()}>
+        {needsReview && (
+          <label className="flex items-start gap-3 text-sm">
+            <Checkbox
+              checked={reviewed}
+              onCheckedChange={(checked) => setReviewed(checked === true)}
+            />
+            <span>
+              Revisei o texto e o local: não há dados pessoais, endereço exato ou coordenadas que
+              exponham alguém.
+            </span>
+          </label>
+        )}
+        <Button
+          className="w-full"
+          disabled={unchanged || save.isPending || (needsReview && !reviewed)}
+          onClick={() => save.mutate()}
+        >
           {save.isPending ? "Salvando..." : "Salvar publicação"}
         </Button>
       </div>
